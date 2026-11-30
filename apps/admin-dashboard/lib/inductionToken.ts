@@ -1,4 +1,5 @@
 import { randomBytes, createHash } from "node:crypto";
+import { publicDashboardUrl } from "./dashboardUrl";
 
 /** A cryptographically random token — the raw value is only ever put in the URL, never stored (only its hash is). */
 export function generateRawToken(): string {
@@ -19,6 +20,10 @@ export function addDuration(base: Date, amount: number, unit: "hours" | "days"):
  * app can build a link for the employee later (migration 0054).
  */
 export async function requestOrigin(): Promise<string | null> {
+  // The dashboard's public web address, when set: links work on any phone,
+  // even when the invitation was made on a dashboard running on localhost.
+  const fixed = publicDashboardUrl();
+  if (fixed) return fixed;
   const { headers } = await import("next/headers");
   const h = await headers();
   const origin = h.get("origin");

@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Modal } from "@/components/Modal";
+import { linkOrigin } from "@/lib/dashboardUrl";
 import { PrimaryButton, TextInput } from "@/components/ui";
 import { regenerateInductionAction, type CreateInductionResult } from "./actions";
 
@@ -21,7 +22,7 @@ export function RegenerateButton({ tokenId }: { tokenId: string }) {
   const [state, formAction] = useActionState<CreateInductionResult, FormData>(regenerateInductionAction, {});
   const [copied, setCopied] = useState(false);
 
-  const link = state.rawToken ? `${window.location.origin}/induction/${state.rawToken}` : null;
+  const link = state.rawToken ? `${linkOrigin()}/induction/${state.rawToken}` : null;
 
   async function copyLink() {
     if (!link) return;

@@ -3,6 +3,7 @@
 import { useActionState, useMemo, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Modal } from "@/components/Modal";
+import { linkOrigin } from "@/lib/dashboardUrl";
 import { FieldLabel, PrimaryButton, Select, TextInput } from "@/components/ui";
 import { createSiteInductionAction, type SiteInductionResult } from "./actions";
 
@@ -96,7 +97,7 @@ export function CreateInductionModal({
         .sort((a, b) => a.full_name.localeCompare(b.full_name)),
     [members, companyId, siteId],
   );
-  const origin = typeof window === "undefined" ? "" : window.location.origin;
+  const origin = linkOrigin();
 
   if (state.success || (state.links && state.links.length > 0)) {
     const links = state.links ?? [];

@@ -1,5 +1,5 @@
 import { formatDate } from "@macro/shared/datetime";
-import { sortReportRows, type AttendanceReportRow } from "./attendanceReport";
+import { companyShort, hoursAndMinutes, sortReportRows, type AttendanceReportRow } from "./attendanceReport";
 
 /** One employee's shifts for the period, in date order, with their total. */
 export interface Timesheet {
@@ -63,10 +63,10 @@ export async function timesheetPdf(sheets: Timesheet[], period: string): Promise
   const W = 210;
   const H = 297;
   const M = 14;
-  const cols = [24, 12, 34, 38, 16, 16, 14, 18]; // Date, Day, Company, Site, Start, Finish, Break, Hours
+  const cols = [22, 11, 9, 54, 14, 14, 16, 18]; // Date, Day, Co., Site, Start, Finish, Break, Hours
   const scale = (W - 2 * M) / cols.reduce((a, b) => a + b, 0);
   const widths = cols.map((w) => w * scale);
-  const heads = HEADERS.slice(1);
+  const heads = HEADERS.slice(1).map((h) => (h === "Company" ? "Co." : h));
   const generated = formatDate(new Date(), { day: "numeric", month: "short", year: "numeric" });
   let y = M;
 
@@ -97,8 +97,8 @@ export async function timesheetPdf(sheets: Timesheet[], period: string): Promise
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9);
     doc.setTextColor(110, 120, 135);
-    doc.text(`${period} · Generated ${generated}`, M, y + 17.5);
-    y += 23;
+    doc.text(`${period} · Generated ${generated}`, M, y + 17);
+    y += 20;
     tableHeader();
   };
 
@@ -114,18 +114,18 @@ export async function timesheetPdf(sheets: Timesheet[], period: string): Promise
       }
       if (i % 2 === 0) {
         doc.setFillColor(245, 247, 250);
-        doc.rect(M, y, W - 2 * M, 6.5, "F");
+        doc.rect(M, y, W - 2 * M, 5.5, "F");
       }
       doc.setFontSize(8.5);
-      const cells = [r.date, weekday(r.date), r.company, r.site, r.clockIn, r.clockOut, String(r.breakMinutes), r.hours == null ? "Open" : r.hours.toFixed(2)];
+      const cells = [r.date, weekday(r.date), r.company === "—" ? r.company : companyShort(r.company), r.site, r.clockIn, r.clockOut, String(r.breakMinutes), r.hours == null ? "Open" : hoursAndMinutes(r.hours)];
       let x = M;
       cells.forEach((c, k) => {
         const fitted = doc.splitTextToSize(c, widths[k] - 2)[0] ?? "";
-        if (k === cells.length - 1) doc.text(fitted, x + widths[k] - 1.5, y + 4.5, { align: "right" });
-        else doc.text(fitted, x + 1.5, y + 4.5);
+        if (k === cells.length - 1) doc.text(fitted, x + widths[k] - 1.5, y + 3.9, { align: "right" });
+        else doc.text(fitted, x + 1.5, y + 3.9);
         x += widths[k];
       });
-      y += 6.5;
+      y += 5.5;
     });
 
     doc.setDrawColor(3, 69, 129);
@@ -133,7 +133,7 @@ export async function timesheetPdf(sheets: Timesheet[], period: string): Promise
     doc.line(M, y + 1, W - M, y + 1);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(10);
-    doc.text(`Total: ${s.rows.length} ${s.rows.length === 1 ? "shift" : "shifts"}, ${s.hours.toFixed(2)} hours`, W - M - 1.5, y + 7, { align: "right" });
+    doc.text(`Total: ${s.rows.length} ${s.rows.length === 1 ? "shift" : "shifts"}, ${hoursAndMinutes(s.hours)}`, W - M - 1.5, y + 7, { align: "right" });
     doc.setFont("helvetica", "normal");
     if (s.open) {
       doc.setFontSize(8);
@@ -142,7 +142,8 @@ export async function timesheetPdf(sheets: Timesheet[], period: string): Promise
       doc.setTextColor(22, 32, 46);
     }
 
-    const sy = Math.max(y + 26, H - 40);
+    // Sign-off lines just under the total, not pushed to the bottom of the page.
+    const sy = Math.min(y + (s.open ? 24 : 20), H - 20);
     doc.setDrawColor(150, 160, 175);
     doc.setLineWidth(0.2);
     doc.setFontSize(8.5);

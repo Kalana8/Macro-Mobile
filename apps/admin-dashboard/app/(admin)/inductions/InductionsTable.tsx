@@ -8,6 +8,7 @@ import { revokeInductionAction, stopSiteInductionAction } from "./actions";
 import { CreateInductionModal, type CompanyOption, type MemberOption, type SiteOption } from "./CreateInductionModal";
 import { ExtendModal } from "./ExtendModal";
 import { RegenerateButton } from "./RegenerateButton";
+import { ShowLinkButton } from "./ShowLinkButton";
 import { effectiveStatus, type EffectiveStatus, type InductionRow } from "./types";
 
 const STATUS_TONE: Record<EffectiveStatus, "neutral" | "info" | "warning" | "success" | "error"> = {
@@ -208,7 +209,8 @@ export function InductionsTable({
                         <ExtendIcon />
                       </IconChip>
                     )}
-                    {eStatus !== "completed" && eStatus !== "revoked" && <RegenerateButton tokenId={r.id} />}
+                    {(eStatus === "active" || eStatus === "expiring_soon") && <ShowLinkButton tokenId={r.id} />}
+                        {eStatus !== "completed" && eStatus !== "revoked" && <RegenerateButton tokenId={r.id} />}
                     {eStatus !== "revoked" && eStatus !== "completed" && (
                       <form action={revokeInductionAction} onSubmit={(e) => { if (!window.confirm("Revoke this link? It can no longer be used.")) e.preventDefault(); }}>
                         <input type="hidden" name="tokenId" value={r.id} />
@@ -251,6 +253,7 @@ export function InductionsTable({
                             <ExtendIcon />
                           </IconChip>
                         )}
+                        {(eStatus === "active" || eStatus === "expiring_soon") && <ShowLinkButton tokenId={r.id} />}
                         {eStatus !== "completed" && eStatus !== "revoked" && <RegenerateButton tokenId={r.id} />}
                         {eStatus !== "revoked" && eStatus !== "completed" && (
                           <form action={revokeInductionAction} onSubmit={(e) => { if (!window.confirm("Revoke this link? It can no longer be used.")) e.preventDefault(); }}>
