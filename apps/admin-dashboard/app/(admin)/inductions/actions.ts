@@ -420,3 +420,35 @@ export async function requestResubmissionAction(formData: FormData): Promise<voi
   revalidatePath("/inductions");
   revalidatePath("/inductions/submissions");
 }
+
+/**
+ * A copyable link for an invitation, from the Link button on its row. Links
+ * are never stored (only a fingerprint), so this makes a fresh one for the
+ * same invitation: same expiry, same saved progress. A link copied earlier
+ * stops working.
+ */
+export async function getInductionLinkAction(tokenId: string): Promise<CreateInductionResult> {
+  if (!tokenId) return { error: "Missing invitation." };
+  const supabase = await createClient();
+  const { data: existing } = await supabase.from("induction_tokens").select("id, status, expires_at").eq("id", tokenId).maybeSingle();
+  if (!existing) return { error: "Invitation not found." };
+  if (existing.status !== "active") return { error: "This invitation isn't active. Use Regenerate to send a new one." };
+  if (new Date(existing.expires_at) <= new Date()) return { error: "This invitation has expired. Use Extend or Regenerate first." };
+
+  const performedBy = await requireEmployeeId();
+  const rawToken = generateRawToken();
+  const link_base_url = await requestOrigin();
+  const { data: saved, error } = await supabase
+    .from("induction_tokens")
+    .update({ token_hash: hashToken(rawToken), ...(link_base_url ? { link_base_url } : {}) })
+    .eq("id", tokenId)
+    .select("id");
+  if (error || !saved?.length) return { error: error?.message ?? "Couldn't make the link." };
+  await supabase.from("induction_token_history").insert({
+    token_id: tokenId,
+    action: "link_copied",
+    performed_by: performedBy,
+    note: "New link made from the Link button; earlier copies stop working.",
+  });
+  return { success: true, rawToken };
+}

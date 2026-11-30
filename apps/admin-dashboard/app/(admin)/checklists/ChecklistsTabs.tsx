@@ -1,5 +1,7 @@
 "use client";
 
+import { checklistName } from "@/lib/checklistName";
+
 import { useState } from "react";
 import { cycleEnded } from "@macro/shared/checklistCycle";
 import { Badge, CheckboxSquare, EmptyState, IconChip, PlusIcon, PrimaryButton, Table } from "@/components/ui";
@@ -136,7 +138,7 @@ export function ChecklistsTabs({
               >
                 <CheckboxSquare checked={allChosen} />
               </button>,
-              "Date", "Main Areas", "Company", "Employee", "Subtasks", "Notes", "Images",
+              "Date", "Checklist", "Company", "Employee", "Subtasks", "Notes", "Images",
             ]}
           >
             {submitted.map((row) => {
@@ -158,7 +160,7 @@ export function ChecklistsTabs({
                       type="button"
                       role="checkbox"
                       aria-checked={selected.includes(row.id)}
-                      aria-label={`Select ${row.areas.map((a) => a.main_area).join(", ")}, ${row.assigned_date}`}
+                      aria-label={`Select ${checklistName(row.companyName, row.site)}, ${row.assigned_date}`}
                       onClick={() => toggle(row.id)}
                       className="flex items-center"
                     >
@@ -166,7 +168,9 @@ export function ChecklistsTabs({
                     </button>
                   </td>
                   <td className="px-5 py-3.5 text-text-muted">{row.assigned_date}</td>
-                  <td className="px-5 py-3.5 font-semibold text-text-dark">{row.areas.map((a) => a.main_area).join(", ")}</td>
+                  <td className="px-5 py-3.5 font-semibold text-text-dark">
+                    {checklistName(row.companyName, row.site)} · {row.assigned_date.slice(0, 10).split("-").reverse().join("-")}
+                  </td>
                   <td className="px-5 py-3.5 text-text-muted">{row.companyName}</td>
                   <td className="px-5 py-3.5 text-text-muted">{row.employeeName}</td>
                   <td className="px-5 py-3.5 text-text-muted">{done}/{total}</td>

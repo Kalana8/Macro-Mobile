@@ -28,6 +28,23 @@ export interface RawAttendance {
 
 export type ReportSort = "employee" | "company" | "date";
 
+/** 4.89 → "4h 53m", for the PDFs. */
+export function hoursAndMinutes(hours: number): string {
+  if (!Number.isFinite(hours)) return "";
+  const total = Math.round(hours * 60);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
+}
+
+/** "Macro Property Services" → "MP", "Chadstone" → "CH": two letters, for the PDFs. */
+export function companyShort(name: string): string {
+  const words = name.replace(/[^\p{L}\p{N}\s]/gu, " ").trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return name;
+  const two = words.length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 2);
+  return two.toUpperCase();
+}
+
 const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? (v[0] ?? null) : v);
 const time = (iso: string | null) => (iso ? formatTime(iso, { hour: "2-digit", minute: "2-digit" }) : "");
 const statusText: Record<string, string> = { clocked_in: "Clocked in", on_break: "On break", complete: "Clocked out" };
@@ -117,7 +134,14 @@ export async function toPdf(rows: AttendanceReportRow[], meta: { title: string; 
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
   const W = 297;
   const M = 10;
-  const widths = [20, 38, 34, 34, 16, 16, 16, 14, 22, 50]; // sums to 260 + gaps below
+  const widths = [18, 38, 9, 44, 13, 13, 17, 14, 20, 52];
+  const heads = HEADERS.map((h) => (h === "Company" ? "Co." : h));
+  const pdfCells = (r: AttendanceReportRow) => {
+    const c = cells(r);
+    c[2] = r.company === "—" ? r.company : companyShort(r.company);
+    c[7] = r.hours == null ? "" : hoursAndMinutes(r.hours);
+    return c;
+  };
   const scale = (W - 2 * M) / widths.reduce((a, b) => a + b, 0);
   const cols = widths.map((w) => w * scale);
   let y = M;
@@ -129,7 +153,7 @@ export async function toPdf(rows: AttendanceReportRow[], meta: { title: string; 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8);
     let x = M;
-    HEADERS.forEach((h, i) => {
+    heads.forEach((h, i) => {
       doc.text(h, x + 1.5, y + 4.7);
       x += cols[i];
     });
@@ -146,7 +170,7 @@ export async function toPdf(rows: AttendanceReportRow[], meta: { title: string; 
   doc.setFontSize(9);
   doc.setTextColor(110, 120, 135);
   doc.text(`${meta.period} · ${meta.scope} · ${rows.length} shifts · Generated ${formatDate(new Date(), { day: "numeric", month: "short", year: "numeric" })}`, M, y + 11);
-  y += 16;
+  y += 14;
   header();
 
   rows.forEach((r, n) => {
@@ -157,18 +181,18 @@ export async function toPdf(rows: AttendanceReportRow[], meta: { title: string; 
     }
     if (n % 2 === 0) {
       doc.setFillColor(245, 247, 250);
-      doc.rect(M, y, W - 2 * M, 6, "F");
+      doc.rect(M, y, W - 2 * M, 5.5, "F");
     }
     doc.setFontSize(7.5);
     let x = M;
-    cells(r).forEach((c, i) => {
+    pdfCells(r).forEach((c, i) => {
       const fitted = doc.splitTextToSize(c, cols[i] - 2)[0] ?? "";
       if (i === 9 && c.includes("mismatch")) doc.setTextColor(179, 38, 30);
-      doc.text(fitted, x + 1.5, y + 4.2);
+      doc.text(fitted, x + 1.5, y + 3.9);
       doc.setTextColor(22, 32, 46);
       x += cols[i];
     });
-    y += 6;
+    y += 5.5;
   });
 
   const totals = totalsByEmployee(rows);
@@ -189,7 +213,7 @@ export async function toPdf(rows: AttendanceReportRow[], meta: { title: string; 
         doc.addPage();
         y = M;
       }
-      doc.text(`${t.employee}: ${t.shifts} ${t.shifts === 1 ? "shift" : "shifts"}, ${t.hours.toFixed(2)} hours`, M, y);
+      doc.text(`${t.employee}: ${t.shifts} ${t.shifts === 1 ? "shift" : "shifts"}, ${hoursAndMinutes(t.hours)}`, M, y);
       y += 4.5;
     }
   }

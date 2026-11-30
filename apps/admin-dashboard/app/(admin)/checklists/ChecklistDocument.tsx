@@ -8,22 +8,18 @@ import type { Checklist } from "@macro/shared/types";
 // thumbnail strip so each photo stays legible in the document.
 const RESPONSIVE_IMAGE_GRID = "grid grid-cols-3 gap-2.5 md:grid-cols-4 lg:grid-cols-6";
 
-function Field({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-lg bg-bg px-3 py-2">
-      <div className="text-[10px] font-bold uppercase tracking-wide text-text-muted">{label}</div>
-      <div className="mt-0.5 text-[13.5px] font-semibold text-text-dark">{value}</div>
-    </div>
-  );
+/** As on the app: "Mon 30 Nov 2026". */
+function dayLabel(date: string): string {
+  const d = new Date(`${date.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return date;
+  return d.toLocaleDateString("en-AU", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric" }).replace(",", "");
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+/** The grey boxes with a small capital heading, as on the app (SPECIFIC TASK, ADMIN NOTE, NOTES). */
+function NoteBox({ title, highlight, children }: { title: string; highlight?: boolean; children: React.ReactNode }) {
   return (
-    <div className="py-5">
-      <div className="mb-3 flex items-center gap-2">
-        <span className="h-3.5 w-1 rounded-full bg-primary" />
-        <span className="text-[11.5px] font-bold uppercase tracking-wide text-text-dark">{title}</span>
-      </div>
+    <div className={`rounded-2xl px-4 py-3.5 ${highlight ? "border-2 border-primary bg-primary/5" : "bg-bg"}`}>
+      <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-text-muted">{title}</div>
       {children}
     </div>
   );
@@ -55,96 +51,85 @@ export const ChecklistDocument = forwardRef<
   return (
     <div ref={ref} className="bg-white text-text-dark">
       <div className="h-2 bg-primary" />
-      <div className="p-7">
-        <div className="border-b border-border pb-5">
-          <div className="text-[11px] font-bold uppercase tracking-[0.15em] text-primary">Checklist Report</div>
-          <div className="mt-1.5 text-2xl font-extrabold">{companyName}</div>
-          {checklist.site && <div className="mt-1 text-sm text-text-muted">{checklist.site}</div>}
+      <div className="flex flex-col gap-4 p-7">
+        {/* Company, site and date, one per line, as at the top of the app's checklist. */}
+        <div className="flex flex-col items-center gap-0.5 text-center">
+          <div className="text-2xl font-extrabold tracking-tight text-primary">{companyName || "Checklist"}</div>
+          {checklist.site && <div className="text-[17px] font-bold">{checklist.site}</div>}
+          <div className="text-sm text-text-muted">{dayLabel(checklist.assigned_date)}</div>
+          <div className="mt-1.5 rounded-full bg-primary/10 px-3 py-1 text-[13.5px] font-extrabold text-primary">
+            {submitted ? "Submitted by" : "Assigned to"} {employeeName}
+            {submitted && checklist.submitted_at && <span className="font-normal text-text-muted"> · {dayLabel(checklist.submitted_at)}</span>}
+          </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 py-5 sm:grid-cols-4">
-          <Field label="Site" value={checklist.site} />
-          <Field label="Date" value={checklist.assigned_date} />
-          <Field label="Submitted By" value={employeeName} />
-          <Field label="Status" value={submitted ? "Submitted" : "Pending Review"} />
+        <div className="flex flex-col gap-2.5 rounded-[20px] bg-primary px-4 py-3.5">
+          <div className="text-[15px] font-extrabold text-white">
+            {totalDone} of {totalTasks} completed
+          </div>
+          <div className="flex gap-1">
+            {Array.from({ length: totalTasks }).map((_, i) => (
+              <div key={i} className={`h-2 flex-1 rounded ${i < totalDone ? "bg-amber-400" : "bg-white/20"}`} />
+            ))}
+          </div>
         </div>
 
         {checklist.special_note && (
-          <div className="mb-1 rounded-xl border-2 border-primary bg-primary/5 px-4 py-3.5">
-            <div className="mb-1 text-[11px] font-bold uppercase tracking-wide text-primary">Specific Task</div>
+          <NoteBox title="Specific Task" highlight>
             <div className="text-sm">{checklist.special_note}</div>
-          </div>
+          </NoteBox>
+        )}
+        {checklist.admin_note && (
+          <NoteBox title="Admin Note">
+            <div className="text-sm leading-relaxed">{checklist.admin_note}</div>
+          </NoteBox>
         )}
 
-        <div className="divide-y divide-border">
-          <Section title={`Checklist Areas · ${totalDone}/${totalTasks} completed`}>
-            <div className="flex flex-col gap-5">
-              {checklist.areas.map((area, i) => (
-                <div key={i}>
-                  <div className="mb-2 text-[14px] font-bold">{area.main_area}</div>
-                  <div className="flex flex-col gap-1.5">
-                    {area.subtasks.map((task) => (
-                      <div key={task.id} className="flex items-baseline gap-2.5 text-[13.5px]">
-                        <span className={`w-4 shrink-0 text-center font-bold ${task.done ? "text-primary" : "text-text-muted"}`}>
-                          {task.done ? "✓" : "○"}
-                        </span>
-                        <span className={task.done ? "" : "text-text-muted"}>{task.text}</span>
-                      </div>
-                    ))}
-                  </div>
-                  {area.note && <div className="mt-2 pl-[26px] text-xs italic text-text-muted">{area.note}</div>}
-                  {area.images.length > 0 && (
-                    <div className={`mt-3 pl-[26px] ${imageGrid}`}>
-                      {area.images.map((url) => (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          key={url}
-                          src={url}
-                          alt="Reference"
-                          crossOrigin="anonymous"
-                          className="aspect-square w-full rounded-lg border border-border object-cover"
-                        />
-                      ))}
-                    </div>
-                  )}
+        {checklist.areas.map((area, i) => (
+          <div key={i} className="flex flex-col gap-1.5">
+            <div className="text-base font-extrabold">{area.main_area}</div>
+            {area.note && <div className="text-[13px] text-text-muted">{area.note}</div>}
+            {area.subtasks.map((task) => (
+              <div
+                key={task.id}
+                className={`flex items-center gap-2.5 rounded-xl px-3 py-2 ${task.done ? "border-[1.5px] border-border" : "bg-bg"}`}
+              >
+                <span
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                    task.done ? "bg-primary text-white" : "border-2 border-border bg-white"
+                  }`}
+                >
+                  {task.done ? "✓" : ""}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className={`text-[13px] font-bold ${task.done ? "text-text-muted" : ""}`}>{task.text}</div>
+                  {task.comment && <div className="text-xs text-text-muted">{task.comment}</div>}
                 </div>
-              ))}
-            </div>
-          </Section>
-
-          {checklist.admin_note && (
-            <Section title="Admin Note">
-              <div className="text-[13.5px] leading-relaxed">{checklist.admin_note}</div>
-            </Section>
-          )}
-
-          <Section title="Submitted Notes">
-            {checklist.notes ? (
-              <div className="text-[13.5px] leading-relaxed">{checklist.notes}</div>
-            ) : (
-              <div className="text-sm italic text-text-muted">No notes submitted.</div>
-            )}
-          </Section>
-
-          <Section title="Submitted Images">
-            {checklist.images.length === 0 ? (
-              <div className="text-sm italic text-text-muted">No images submitted.</div>
-            ) : (
-              <div className={imageGrid}>
-                {checklist.images.map((url) => (
+              </div>
+            ))}
+            {area.images.length > 0 && (
+              <div className={`mt-1 ${imageGrid}`}>
+                {area.images.map((url) => (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    key={url}
-                    src={url}
-                    alt="Submitted"
-                    crossOrigin="anonymous"
-                    className="aspect-square w-full rounded-lg border border-border object-cover"
-                  />
+                  <img key={url} src={url} alt={area.main_area} crossOrigin="anonymous" className="aspect-square w-full rounded-lg border border-border object-cover" />
                 ))}
               </div>
             )}
-          </Section>
-        </div>
+          </div>
+        ))}
+
+        <NoteBox title="Notes">
+          <div className={`text-sm leading-relaxed ${checklist.notes ? "" : "text-text-muted"}`}>{checklist.notes || "No notes submitted."}</div>
+        </NoteBox>
+
+        {checklist.images.length > 0 && (
+          <div className={imageGrid}>
+            {checklist.images.map((url) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={url} src={url} alt="Submitted" crossOrigin="anonymous" className="aspect-square w-full rounded-lg border border-border object-cover" />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

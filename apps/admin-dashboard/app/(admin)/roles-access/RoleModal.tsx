@@ -167,7 +167,7 @@ export function RoleModal({ role, onClose }: { role?: Role; onClose: () => void 
               </button>
             ))}
           </div>
-          <p className="mt-1.5 pl-[22px] text-[11px] text-text-muted">About people at the sites they&apos;re assigned to. On top of the usual notifications, which don&apos;t change. Nobody is alerted about their own actions.</p>
+          <p className="mt-1.5 pl-[22px] text-[11px] text-text-muted">About people at the sites they&apos;re assigned to (admin roles: every site). On top of the usual notifications, which don&apos;t change. Nobody is alerted about their own actions.</p>
         </div>
 
         {state.error && (
